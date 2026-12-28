@@ -125,15 +125,13 @@ TEST_DATA = {
         [''],
     ),
     "src_function": (
-        # freezeyt supports src(), but only with literal string URLs.
         b"""
             my-element::before {
                 content: src("http://image.example/picture");
-                --image: "http://image.example/dynamic_picture";
-                content: src(var(--image));
+                content: src( /* comment */ "other.png" );
             }
         """,
-        ['http://image.example/picture'],
+        ['http://image.example/picture', 'other.png'],
     ),
 }
 
@@ -150,3 +148,20 @@ def test_links_css_async(test_name):
     f = BytesIO(input)
     links = asyncio.run(get_css_links_async(f, 'http://localhost:8000'))
     assert set(links) == set(expected)
+
+
+def test_non_literal_src():
+    css = b"""
+        my-element::before {
+            --image: "dynamic.png";
+            content: src(var(--image));
+            content: src("literal.png");
+        }
+    """
+    with pytest.warns(UserWarning, match=r'src\(var\(--image\)\)') as warnings:
+        links = get_css_links(BytesIO(css), 'http://localhost:8000')
+    assert len(warnings) == 1
+    assert list(links) == ['literal.png']
+
+    links = asyncio.run(get_css_links_async(BytesIO(css), 'http://localhost:8000'))
+    assert list(links) == ['literal.png']

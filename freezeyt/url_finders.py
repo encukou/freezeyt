@@ -1,6 +1,7 @@
 import xml.etree.ElementTree
 from typing import Iterable, BinaryIO, Optional, Any, TYPE_CHECKING
 import asyncio
+import warnings
 
 import html5lib
 import tinycss2
@@ -51,10 +52,18 @@ def get_urls_from_tinycss2_value(value: Any) -> Iterable[str]:
         if isinstance(value, tinycss2.ast.URLToken):
             yield value.value
         if isinstance(value, tinycss2.ast.FunctionBlock):
-            if value.name in {'url', 'src'} and value.arguments:
-                arg = value.arguments[0]
+            if value.lower_name in {'url', 'src'}:
+                arg = next((
+                    token for token in value.arguments
+                    if token.type not in {'whitespace', 'comment'}
+                ), None)
                 if isinstance(arg, tinycss2.ast.StringToken):
                     yield arg.value
+                elif value.lower_name == 'src':
+                    warnings.warn(
+                        f'Cannot extract URL from {value.serialize()}: '
+                        'freezeyt only supports literal strings in src()'
+                    )
     else:
         pass
 
